@@ -55,6 +55,8 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         NSMicrophoneUsageDescription: iDive listens to what you want done.
+        # iDive never asks for the camera, but the App Store wants a reason because WebRTC could.
+        NSCameraUsageDescription: iDive doesn’t use the camera.
         NSLocalNetworkUsageDescription: iDive pairs with this iPhone over your Wi-Fi network.
         NSBonjourServices: [_remotepairing-pairable-host._tcp]
         UIBackgroundModes: [audio]

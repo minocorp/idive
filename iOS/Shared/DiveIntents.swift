@@ -10,7 +10,7 @@ enum DiveRemote {
 
 struct ToggleDiveIntent: AudioRecordingIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Start or Stop iDive"
-    static let description = IntentDescription("Tell this iPhone what to do, from any app.")
+    static let description = IntentDescription("Say what you want done, in any app.")
     static let authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
 
