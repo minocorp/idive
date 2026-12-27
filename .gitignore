@@ -1,5 +1,7 @@
 .DS_Store
 DeviceCore/target/
 iOS/*.xcodeproj/
+iOS/*/*.entitlements
+iOS/*/Info.plist
 iOS/build/
 iOS/Vendor/
