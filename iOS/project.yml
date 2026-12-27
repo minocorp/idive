@@ -1,0 +1,146 @@
+name: iDive
+options:
+  deploymentTarget:
+    iOS: '27.0'
+packages:
+  WebRTC:
+    url: https://github.com/stasel/WebRTC
+    exactVersion: 159.0.0
+settings:
+  base:
+    ARCHS: arm64
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: 6M2785TSD2
+    SWIFT_VERSION: '6.0'
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    TARGETED_DEVICE_FAMILY: '1'
+    MARKETING_VERSION: '1.0.0'
+    CURRENT_PROJECT_VERSION: '1'
+  configs:
+    Release:
+      CODE_SIGN_STYLE: Manual
+      CODE_SIGN_IDENTITY[sdk=iphoneos*]: Apple Distribution
+      PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]: $(PRODUCT_BUNDLE_IDENTIFIER) App Store
+targets:
+  iDive:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.minocorp.idive
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    entitlements:
+      path: App/iDive.entitlements
+      properties:
+        com.apple.developer.networking.networkextension: [packet-tunnel-provider]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: iDive
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        NSSupportsLiveActivities: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSMicrophoneUsageDescription: iDive listens to what you want done.
+        NSLocalNetworkUsageDescription: iDive pairs with this iPhone over your Wi-Fi network.
+        NSBonjourServices: [_remotepairing-pairable-host._tcp]
+        UIBackgroundModes: [audio]
+        BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).pairing.*]
+    dependencies:
+      - target: Route
+      - target: Widgets
+      - package: WebRTC
+      - framework: Vendor/DeviceCore.xcframework
+        embed: false
+      - sdk: SystemConfiguration.framework
+  Route:
+    type: app-extension
+    platform: iOS
+    sources: [Route, Shared/LoopbackRoute.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.minocorp.idive.route
+    entitlements:
+      path: Route/Route.entitlements
+      properties:
+        com.apple.developer.networking.networkextension: [packet-tunnel-provider]
+    info:
+      path: Route/Info.plist
+      properties:
+        CFBundleDisplayName: iDive
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.minocorp.idive.controls
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: iDive
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  Tests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests, Route/IPv4Packet.swift]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    dependencies:
+      - target: iDive
+      - package: WebRTC
+        embed: false
+  Trials:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - Trials
+      - Shared/DivePhase.swift
+      - App/Phone/Controls.swift
+      - App/Phone/Screen.swift
+      - App/Phone/Step.swift
+      - App/Speech/Hearing.swift
+      - App/Support/JSON.swift
+      - App/Support/WebAPI.swift
+      - path: App/Pilots
+        excludes: [Skydive]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        TEST_TARGET_NAME: iDive
+    dependencies:
+      - target: iDive
+schemes:
+  Trials:
+    build:
+      targets:
+        Trials: [test]
+    test:
+      targets: [Trials]
+  iDive:
+    build:
+      targets:
+        iDive: all
+    test:
+      targets: [Tests]

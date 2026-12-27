@@ -1,0 +1,4 @@
+module DeviceCore {
+    header "device_core.h"
+    export *
+}

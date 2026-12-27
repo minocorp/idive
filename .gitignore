@@ -1,0 +1,5 @@
+.DS_Store
+DeviceCore/target/
+iOS/*.xcodeproj/
+iOS/build/
+iOS/Vendor/
