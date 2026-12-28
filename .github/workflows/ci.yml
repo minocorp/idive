@@ -1,7 +1,9 @@
 name: CI
 
-# macOS minutes are billed, so a change is checked once, before it is merged.
-on: pull_request
+on:
+  push:
+    branches: [main]
+  pull_request:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
