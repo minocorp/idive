@@ -20,10 +20,9 @@ final class ChatGPTAccount {
         self.session = try JSONDecoder().decode(Session.self, from: session)
     }
 
-    static func signIn(show: (URL) -> Void) async throws -> Data {
+    static func signIn(browse: (URL) async throws -> URL) async throws -> Data {
         let state = UUID().uuidString
         let verifier = UUID().uuidString + UUID().uuidString
-        let redirect = SignInRedirect(state: state)
         let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URLEncodedString()
         let page = issuer.appending(path: "authorize").appending(queryItems: [
             URLQueryItem(name: "response_type", value: "code"),
@@ -37,7 +36,8 @@ final class ChatGPTAccount {
             URLQueryItem(name: "codex_cli_simplified_flow", value: "true"),
             URLQueryItem(name: "originator", value: "idive"),
         ])
-        let code = try await redirect.waitForCode { show(page) }
+        let link = try await SignInRedirect.relaying { try await browse(page) }
+        guard let code = code(in: link, state: state) else { throw APIFailure(status: 401, message: "") }
         let reply = try await requestToken([
             "grant_type": "authorization_code",
             "code": .string(code),
@@ -103,6 +103,12 @@ final class ChatGPTAccount {
 
     private static func expiry(of reply: JSON) -> Date {
         .now.addingTimeInterval(reply["expires_in"]?.number ?? 3600)
+    }
+
+    static func code(in link: URL, state: String) -> String? {
+        let items = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        guard items.contains(URLQueryItem(name: "state", value: state)) else { return nil }
+        return items.first { $0.name == "code" }?.value
     }
 
     static func accountID(in identityToken: String) -> String? {

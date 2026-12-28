@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Network
 import Testing
 @testable import iDive
 
@@ -45,26 +46,46 @@ struct SkydiveTests {
         #expect(commands.interpret(["type": "computer.hangup"]) == .hangUp)
     }
 
-    @Test func `only this sign-in's redirect is accepted`() {
-        let redirect = SignInRedirect(state: "mine")
-        #expect(redirect.code(in: "GET /auth/callback?code=abc&state=mine HTTP/1.1") == "abc")
-        #expect(redirect.code(in: "GET /auth/callback?code=abc&state=other HTTP/1.1") == nil)
-        #expect(redirect.code(in: "POST /auth/callback?code=abc&state=mine HTTP/1.1") == nil)
+    @Test func `only this sign-in's code is accepted`() {
+        #expect(ChatGPTAccount.code(in: URL(string: "idive://sign-in?code=abc&state=mine")!, state: "mine") == "abc")
+        #expect(ChatGPTAccount.code(in: URL(string: "idive://sign-in?code=abc&state=other")!, state: "mine") == nil)
+        #expect(ChatGPTAccount.code(in: URL(string: "idive://sign-in?error=access_denied&state=mine")!, state: "mine") == nil)
     }
 
-    @Test func `the redirect server hands over the code`() async throws {
-        let redirect = SignInRedirect(state: "mine")
-        let code = try await redirect.waitForCode {
-            Task {
-                let url = URL(string: SignInRedirect.address + "?code=abc&state=mine")!
-                _ = try? await URLSession.shared.data(from: url)
+    @Test func `only the return address becomes a link to iDive`() {
+        #expect(SignInRedirect.link(for: "GET /auth/callback?code=a%2Fb&state=mine HTTP/1.1\r\nHost: x\r\n\r\n")
+            == "idive://sign-in?code=a%2Fb&state=mine")
+        #expect(SignInRedirect.link(for: "POST /auth/callback?code=abc HTTP/1.1\r\n\r\n") == nil)
+        #expect(SignInRedirect.link(for: "GET /favicon.ico HTTP/1.1\r\n\r\n") == nil)
+    }
+
+    @Test func `the return address works again right after a sign-in, past a silent connection`() async throws {
+        for _ in 1...2 {
+            let link = try await SignInRedirect.relaying {
+                try await Task.sleep(for: .milliseconds(300))
+                let silent = NWConnection(host: "127.0.0.1", port: 1455, using: .tcp)
+                silent.start(queue: .global())
+                defer { silent.cancel() }
+                let page = URL(string: SignInRedirect.address + "?code=abc&state=mine")!
+                let (_, response) = try await URLSession.shared.data(from: page, delegate: StaysOnPage())
+                return (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Location")
             }
+            #expect(link == "idive://sign-in?code=abc&state=mine")
         }
-        #expect(code == "abc")
     }
 
     @Test func `the account is read from the identity token`() {
         let claims = Data(#"{"https://api.openai.com/auth":{"chatgpt_account_id":"acct_1"}}"#.utf8)
         #expect(ChatGPTAccount.accountID(in: "a.\(claims.base64URLEncodedString()).c") == "acct_1")
     }
+}
+
+nonisolated private final class StaysOnPage: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) { completionHandler(nil) }
 }
