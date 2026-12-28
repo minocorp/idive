@@ -1,4 +1,4 @@
-import SafariServices
+import AuthenticationServices
 import SwiftUI
 
 struct AIView: View {
@@ -77,13 +77,9 @@ private struct KeySection: View {
 }
 
 private struct SkydiveSection: View {
-    private struct Page: Identifiable {
-        let id: URL
-    }
-
     @Environment(Settings.self) private var settings
-    @State private var page: Page?
-    @State private var signIn: Task<Void, Never>?
+    @Environment(\.webAuthenticationSession) private var browser
+    @State private var isSigningIn = false
     @State private var problem: Problem?
 
     var body: some View {
@@ -91,7 +87,13 @@ private struct SkydiveSection: View {
             if settings.connected.contains(.skydive) {
                 ConnectedRow(ai: .skydive)
             } else {
-                Button("Sign in with ChatGPT", action: connect)
+                HStack {
+                    Button("Sign in with ChatGPT", action: signIn).disabled(isSigningIn)
+                    if isSigningIn {
+                        Spacer()
+                        ProgressView()
+                    }
+                }
             }
         } header: {
             Text("Skydive")
@@ -101,21 +103,22 @@ private struct SkydiveSection: View {
                 its page says Codex and this may stop working.
                 """)
         }
-        .sheet(item: $page) {
-            signIn?.cancel()
-        } content: {
-            SafariView(url: $0.id).ignoresSafeArea()
-        }
         .problemAlert($problem)
     }
 
-    private func connect() {
-        signIn?.cancel()
-        signIn = Task {
-            defer { page = nil }
+    private func signIn() {
+        isSigningIn = true
+        Task {
+            defer { isSigningIn = false }
             do {
-                settings.connect(.skydive, with: try await ChatGPTAccount.signIn { page = Page(id: $0) })
-            } catch is CancellationError {
+                settings.connect(.skydive, with: try await ChatGPTAccount.signIn {
+                    try await browser.authenticate(
+                        using: $0,
+                        callback: .customScheme(SignInRedirect.scheme),
+                        additionalHeaderFields: [:]
+                    )
+                })
+            } catch ASWebAuthenticationSessionError.canceledLogin {
             } catch {
                 problem = Problem(error)
             }
@@ -133,11 +136,4 @@ private struct ConnectedRow: View {
         }
         Button("Disconnect", role: .destructive) { settings.disconnect(ai) }
     }
-}
-
-private struct SafariView: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
-    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
