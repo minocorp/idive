@@ -21,7 +21,7 @@ CLAUDE_KEY=… GEMINI_KEY=… mise run trials # real requests in Korean, on a si
 
 The `Release` workflow then archives iDive, signs it and sends it to TestFlight. Each upload gets a build number from the time. Running the workflow by hand sends a build of `main`.
 
-Its secrets live in the repository's `release` environment, and their originals in 1Password: `APPLE_API_*` is the App Store Connect key `idive-testflight`, `IOS_DISTRIBUTION_CERTIFICATE*` is the team's Apple Distribution certificate, and `IOS_*PROVISIONING_PROFILE` are the App Store profiles of the app and its two extensions. The certificate and the profiles expire on 2027-12-20; renew them together.
+Its secrets live in the repository's `release` environment. The certificate and the profiles expire on 2027-12-20; renew them together.
 
 ## How it fits together
 
@@ -37,3 +37,7 @@ Its secrets live in the repository's `release` environment, and their originals 
 | `iOS/Trials` | Requests that compare models on real apps |
 
 To add a model, conform to `VisionModel` and add a case to `AI`.
+
+## License
+
+[Apache-2.0](LICENSE)
